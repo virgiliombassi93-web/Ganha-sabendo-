@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>KwanzaQuiz</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #0a1628;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+.card {
+  background: #162240;
+  padding: 20px;
+  border-radius: 12px;
+  margin: 10px;
+}
+
+button {
+  padding: 12px;
+  margin: 8px;
+  width: 90%;
+  border: none;
+  border-radius: 8px;
+  background: #10b981;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+#floating {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 30px;
+  color: #10b981;
+  animation: pop 0.8s ease;
+}
+
+@keyframes pop {
+  0% {transform: translate(-50%, -60%) scale(0.5); opacity:0;}
+  100% {transform: translate(-50%, -50%) scale(1); opacity:1;}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 KwanzaQuiz 🇦🇴</h1>
+
+<div class="card">
+  <p>👤 <span id="user"></span></p>
+  <p>🪙 Coins: <span id="coins">0</span></p>
+  <p>💰 Valor: <span id="kz">0</span> Kz</p>
+  <p id="faltam"></p>
+</div>
+
+<div class="card">
+  <p id="progress"></p>
+</div>
+
+<div class="card">
+  <h3 id="question"></h3>
+  <div id="options"></div>
+</div>
+
+<div class="card">
+  <button onclick="withdraw()">💸 Sacar</button>
+  <button onclick="showRanking()">🏆 Ranking</button>
+</div>
+
+<div class="card">
+  <h3>📊 Histórico</h3>
+  <ul id="history"></ul>
+</div>
+
+<script>
+// USER
+let username = localStorage.getItem("user");
+if (!username) {
+  username = prompt("Digite seu nome:");
+  localStorage.setItem("user", username);
+}
+document.getElementById("user").innerText = username;
+
+// STATE
+let coins = parseInt(localStorage.getItem("coins") || 0);
+let streak = 0;
+let current = 0;
+
+// SOUND FIX
+const correctSound = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3");
+const wrongSound = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3");
+
+document.body.addEventListener("click", () => {
+  correctSound.play().catch(()=>{});
+  correctSound.pause();
+}, { once: true });
+
+// QUESTIONS
+const questions = [
+  {q:"Capital de Angola?",opts:["Benguela","Luanda","Huambo","Lubango"],ans:1},
+  {q:"Moeda de Angola?",opts:["Rand","Kwanza","Euro","Dólar"],ans:1},
+  {q:"Ano da independência?",opts:["1961","1975","1980","1990"],ans:1},
+  {q:"Oceano de Angola?",opts:["Atlântico","Índico","Pacífico","Ártico"],ans:0},
+  {q:"Quantas províncias?",opts:["16","18","20","22"],ans:1},
+  {q:"Maior província?",opts:["Moxico","Huíla","Benguela","Luanda"],ans:0}
+];
+
+// UI UPDATE
+function updateUI() {
+  document.getElementById("coins").innerText = coins;
+  document.getElementById("kz").innerText = (coins / 100 * 200).toFixed(2);
+
+  let faltam = 500 - coins;
+  document.getElementById("faltam").innerText =
+    faltam > 0 ? "Faltam " + faltam + " coins para sacar" : "Já podes sacar!";
+
+  document.getElementById("progress").innerText =
+    "Pergunta " + (current + 1) + " / " + questions.length;
+
+  localStorage.setItem("coins", coins);
+}
+
+// FLOATING TEXT
+function showFloating(text) {
+  let el = document.createElement("div");
+  el.id = "floating";
+  el.innerText = text;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 800);
+}
+
+// HISTORY
+function addHistory(txt) {
+  let h = JSON.parse(localStorage.getItem("history") || "[]");
+  h.unshift(txt);
+  h = h.slice(0,5);
+  localStorage.setItem("history", JSON.stringify(h));
+  renderHistory();
+}
+
+function renderHistory() {
+  let h = JSON.parse(localStorage.getItem("history") || "[]");
+  let html = "";
+  h.forEach(i => html += "<li>"+i+"</li>");
+  document.getElementById("history").innerHTML = html;
+}
+
+// QUIZ
+function loadQuestion() {
+  let q = questions[current];
+  document.getElementById("question").innerText = q.q;
+
+  let html = "";
+  q.opts.forEach((opt,i)=>{
+    html += `<button onclick="answer(${i})">${opt}</button>`;
+  });
+  document.getElementById("options").innerHTML = html;
+
+  updateUI();
+}
+
+function answer(i) {
+  let q = questions[current];
+
+  if (i === q.ans) {
+    correctSound.play();
+    streak++;
+
+    let gain = 5;
+    if (streak >= 3) {
+      gain = 10;
+      showFloating("🔥 BÓNUS +10");
+    }
+
+    coins += gain;
+    showFloating("+"+gain+" coins");
+    addHistory("+"+gain+" coins");
+
+  } else {
+    wrongSound.play();
+    streak = 0;
+    showFloating("❌");
+  }
+
+  updateUI();
+
+  setTimeout(nextQuestion, 800);
+}
+
+function nextQuestion() {
+  current++;
+  if (current >= questions.length) current = 0;
+  loadQuestion();
+}
+
+// WITHDRAW
+function withdraw() {
+  if (coins < 500) {
+    alert("❌ Precisas de mais coins");
+  } else {
+    let valor = (coins / 100 * 200).toFixed(2);
+    alert("💸 SAQUE APROVADO\nValor: "+valor+" Kz");
+    coins = 0;
+    updateUI();
+  }
+}
+
+// RANKING
+function showRanking() {
+  let scores = JSON.parse(localStorage.getItem("ranking") || "[]");
+
+  scores.push({name:username,coins:coins});
+  scores.sort((a,b)=>b.coins-a.coins);
+  scores = scores.slice(0,5);
+
+  localStorage.setItem("ranking", JSON.stringify(scores));
+
+  let txt = "🏆 TOP:\n\n";
+  scores.forEach((s,i)=>{
+    txt += (i+1)+". "+s.name+" - "+s.coins+" coins\n";
+  });
+
+  alert(txt);
+}
+
+// DAILY BONUS
+if (!localStorage.getItem("daily")) {
+  coins += 50;
+  alert("🎁 Bónus diário +50 coins!");
+  localStorage.setItem("daily","1");
+}
+
+renderHistory();
+updateUI();
+loadQuestion();
+</script>
+
+</body>
+</html>
